@@ -9,7 +9,7 @@
   const GGW_MAP = 603;
   const Z3R_FLOW_W = 520;
   const ITEMS = { w: 448, h: 448 };
-  const MAPS = { classic: { w: 884, h: 448 }, v2: { w: 896, h: 448 }, ggw1: { w: 448, h: 448 }, ggw2: { w: 896, h: 448 } };
+  const MAPS = { classic: { w: 884, h: 448 }, v2: { w: 896, h: 448 }, ggw1: { w: 448, h: 448 }, ggw2: { w: 896, h: 448 }, ggw2v: { w: 448, h: 896 } };
   const MIN = { stonks: { w: 240, h: 230 }, race: { w: 340, h: 440 } };
   const Z3R_DEFAULT = { wide: { w: 1370, h: 106 }, vertical: { w: 520, h: 326 } };
   const STD = { row3H: 340, raceFrac: 0.6, colW: 420, stonksFrac: 0.25, vStonksFrac: 0.3 };
@@ -53,12 +53,13 @@
 
   // 'none' | 'muffins' | 'ggw': what fills the Maps box.
   function mapsSource(ctx) {
-    if (vertical(ctx)) return 'none';
     if (ctx.entrance && ctx.ggwMaps > 0) return 'ggw';
+    if (vertical(ctx)) return 'none';
     return ctx.muffins === 'split' ? 'muffins' : 'none';
   }
 
-  const muffinsMode = (ctx) => (vertical(ctx) ? 'block' : ctx.muffins);
+  // Vertical shows muffins as one block with its stacked maps, or the items alone when GGW maps take their place.
+  const muffinsMode = (ctx) => (vertical(ctx) ? (mapsSource(ctx) === 'ggw' ? 'items' : 'block') : ctx.muffins);
   const pos = (v) => (typeof v === 'number' && Number.isFinite(v) && Math.round(v) > 0 ? Math.round(v) : 0);
   const muffinsSize = (ctx) => {
     const w = pos(ctx.muffinsSize?.w), h = pos(ctx.muffinsSize?.h);
@@ -74,7 +75,7 @@
 
   function mapsSize(ctx) {
     const src = mapsSource(ctx);
-    if (src === 'ggw') return ctx.ggwMaps === 1 ? MAPS.ggw1 : MAPS.ggw2;
+    if (src === 'ggw') return ctx.ggwMaps === 1 ? MAPS.ggw1 : vertical(ctx) ? MAPS.ggw2v : MAPS.ggw2;
     return ctx.v2 ? MAPS.v2 : MAPS.classic;
   }
 
@@ -94,7 +95,7 @@
     } else fixed('items', 'Item tracker', '', ITEMS.w, ITEMS.h);
     if (src !== 'none') {
       const z = mapsSize(ctx);
-      const sub = src === 'muffins' ? 'Muffins maps, side by side' : ctx.ggwMaps === 1 ? 'GGW single map with its light/dark toggle' : 'GGW maps, side by side';
+      const sub = src === 'muffins' ? 'Muffins maps, side by side' : ctx.ggwMaps === 1 ? 'GGW single map with its light/dark toggle' : vertical(ctx) ? 'GGW maps, stacked' : 'GGW maps, side by side';
       fixed('maps', 'Maps (light + dark)', sub, z.w, z.h);
     }
     if (ctx.entrance) {
@@ -114,11 +115,13 @@
     const put = (id, x, y, w, h) => { b[id] = { x, y, w, h }; };
     const minRow = MIN.stonks.h + GAP + MIN.race.h;
     if (vertical(ctx)) {
-      const mu = el.muffins, colX = mu.w + GAP, colW = ext ? Math.max(ext.w, STD.colW) : STD.colW;
-      put('muffins', 0, 0, mu.w, mu.h);
+      const mu = el.muffins || el.items, colX = mu.w + GAP, colW = ext ? Math.max(ext.w, STD.colW) : STD.colW;
+      put(mu.id, 0, 0, mu.w, mu.h);
+      let leftH = mu.h;
+      if (maps) { put('maps', 0, mu.h + GAP, maps.w, maps.h); leftH += GAP + maps.h; }
       let y = 0;
       if (ext) { put('entrance', colX, 0, ext.w, ext.h); y = ext.h + GAP; }
-      const rem = Math.max(mu.h - y, minRow);
+      const rem = Math.max(leftH - y, minRow);
       const sh = clamp(Math.round((rem - GAP) * STD.vStonksFrac), MIN.stonks.h, rem - GAP - MIN.race.h);
       put('stonks', colX, y, colW, sh);
       put('race', colX, y + sh + GAP, colW, rem - GAP - sh);
@@ -335,21 +338,23 @@
     if (!ctx.entrance || !boxes.entrance) return null;
     const E = toView(boxes.entrance, t);
     if (!ext || !(ext.w > 0 && ext.h > 0) || !Number.isFinite(ext.w + ext.h)) ext = { w: boxes.entrance.w, h: boxes.entrance.h };
-    if (vertical(ctx)) {
-      const f = round2(clamp(Math.min(t.s, E.height / ext.h), 0.1, 3));
-      return { bounds: E, zoom: f, back: false, vertical: true, ggw: 0, vars: { '--flow-w': Z3R_FLOW_W + 'px' } };
-    }
-    const f = round2(clamp(Math.min(E.width / ext.w, E.height / ext.h), 0.1, 3));
-    if (mapsSource(ctx) !== 'ggw') return { bounds: E, zoom: f, back: false, vertical: false, ggw: 0, vars: {} };
+    const v = vertical(ctx);
+    const f = round2(clamp(v ? Math.min(t.s, E.height / ext.h) : Math.min(E.width / ext.w, E.height / ext.h), 0.1, 3));
+    const flow = v ? { '--flow-w': Z3R_FLOW_W + 'px' } : {};
+    if (mapsSource(ctx) !== 'ggw') return { bounds: E, zoom: f, back: false, vertical: v, ggw: 0, vars: flow };
     const n = ctx.ggwMaps, M = toView(boxes.maps, t);
-    const side = Math.min(M.height, M.width / n), z = side / f / GGW_MAP;
-    const px = (v) => v.toFixed(2) + 'px';
+    const side = v ? Math.min(M.width, M.height / n) : Math.min(M.height, M.width / n), z = side / f / GGW_MAP;
+    const px = (p) => p.toFixed(2) + 'px';
+    // vertical: the panels' container is offset to the box and the maps are placed relative to it, the second under the first
+    const ox = v ? E.x : 0, oy = v ? E.y : 0;
     return {
-      bounds: { x: 0, y: 0, width: win.W, height: win.H }, zoom: f, back: true, vertical: false, ggw: n,
+      bounds: { x: 0, y: 0, width: win.W, height: win.H }, zoom: f, back: true, vertical: v, ggw: n,
       vars: {
+        ...flow,
         '--band-left': px(E.x / f), '--band-top': px(E.y / f),
         '--band-right': px((win.W - E.x - E.width) / f), '--band-bottom': px((win.H - E.y - E.height) / f),
-        '--gm-left-1': px(M.x / f / z), '--gm-left-2': px((M.x + side) / f / z), '--gm-top': px(M.y / f / z),
+        '--gm-left-1': px((M.x - ox) / f / z), '--gm-left-2': px((M.x + (v ? 0 : side) - ox) / f / z),
+        '--gm-top': px((M.y - oy) / f / z), '--gm-top-2': px((M.y + (v ? side : 0) - oy) / f / z),
         '--gm-z': z.toFixed(4),
       },
     };

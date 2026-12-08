@@ -46,9 +46,11 @@ test('comboKey', () => {
   assert.equal(A.comboKey(C({ muffins: 'items', entrance: true, ggwMaps: 1 })), 'wide|items|ggw1|e1');
   assert.equal(A.comboKey(ref.vertical[0]), 'vertical|block448x1330|none|e1');
   const v = C({ windowLayout: 'vertical', muffins: 'split', entrance: true, ggwMaps: 2, muffinsSize: { w: 448, h: 1330 } });
-  assert.equal(A.comboKey(v), 'vertical|block448x1330|none|e1');
-  assert.ok(!A.elements(v).some((e) => e.id === 'maps'));
-  assert.equal(A.mapsSource(v), 'none');
+  assert.equal(A.comboKey(v), 'vertical|items|ggw2|e1');
+  assert.deepEqual(A.elements(v).map((e) => e.id), ['items', 'maps', 'entrance', 'stonks', 'race']);
+  assert.equal(A.mapsSource(v), 'ggw');
+  assert.equal(A.mapsSource({ ...v, ggwMaps: 0 }), 'none');
+  assert.equal(A.comboKey({ ...v, entrance: false }), 'vertical|block448x1330|none|e0');
   assert.equal(A.mapsSource(ref.ggw1[0]), 'ggw');
   assert.equal(A.mapsSource(ref.split[0]), 'muffins');
   assert.equal(A.mapsSource(ref.block[0]), 'none');
@@ -519,4 +521,33 @@ test('reconcile with stale fixed sizes', () => {
   const vels = A.elements(vb), vr = A.reconcile(A.standard(vs), vels);
   assert.ok(vr && A.valid(vr, vels));
   assert.deepEqual(A.resolve(vb, A.standard(vs)).boxes, vr);
+});
+
+test('vertical with GGW maps', () => {
+  const v = (ggwMaps) => C({ windowLayout: 'vertical', entrance: true, ggwMaps, muffinsSize: { w: 448, h: 1330 }, z3rExtent: { w: 520, h: 326 } });
+  const E = (ctx) => Object.fromEntries(A.elements(ctx).map((e) => [e.id, e]));
+  assert.deepEqual([E(v(2)).maps.w, E(v(2)).maps.h, E(v(2)).maps.sub], [448, 896, 'GGW maps, stacked']);
+  assert.deepEqual([E(v(1)).maps.w, E(v(1)).maps.h], [448, 448]);
+  const b = A.standard(v(2));
+  assert.ok(A.valid(b, A.elements(v(2))));
+  assert.deepEqual(b.items, { x: 0, y: 0, w: 448, h: 448 });
+  assert.deepEqual(b.maps, { x: 0, y: 452, w: 448, h: 896 });
+  assert.deepEqual(b.entrance, { x: 452, y: 0, w: 520, h: 326 });
+  assert.equal(b.race.y + b.race.h, 1348);
+  assert.ok(A.valid(A.standard(v(1)), A.elements(v(1))));
+
+  const t = { s: 0.5, ox: 0, oy: 0 }, win = { W: 486, H: 674 };
+  const p = A.z3rPlan(v(2), b, t, win, { w: 520, h: 326 });
+  assert.deepEqual(p.bounds, { x: 0, y: 0, width: 486, height: 674 });
+  assert.deepEqual([p.back, p.vertical, p.ggw, p.zoom], [true, true, 2, 0.5]);
+  const z = +p.vars['--gm-z'], n = (k) => parseFloat(p.vars[k]) * z * p.zoom;
+  assert.ok(Math.abs(z * p.zoom * A.GGW_MAP - 224) < 0.1);
+  assert.ok(Math.abs(n('--gm-left-1') - (0 - 226)) < 0.5 && Math.abs(n('--gm-left-2') - (0 - 226)) < 0.5);
+  assert.ok(Math.abs(n('--gm-top') - 226) < 0.5 && Math.abs(n('--gm-top-2') - 450) < 0.5);
+  assert.equal(p.vars['--band-left'], '452.00px');
+  const tp = A.trackerPlan(v(2), b, t, win);
+  assert.deepEqual(tp.bounds, { x: 0, y: 0, width: 224, height: 224 });
+  assert.equal(tp.fit, 0.5);
+  const flat = A.z3rPlan(v(0), A.standard(v(0)), t, win, { w: 520, h: 326 });
+  assert.deepEqual([flat.back, flat.ggw, Object.keys(flat.vars)], [false, 0, ['--flow-w']]);
 });

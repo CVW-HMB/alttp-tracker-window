@@ -260,7 +260,7 @@ function layoutMode() {
 
 // ---------- main window ----------
 
-let win = null, views = {}, geo = null, focused = 'timer', mode = 'split', z3rLoaded = false, z3rExtent = null, z3rMaps = 0;
+let win = null, views = {}, geo = null, focused = 'timer', mode = 'split', z3rLoaded = false, z3rExtent = null, z3rMaps = 0, z3rScreen = 'panels';
 let custom = null;   // custom layout session: { ext, liveMaps, panels, screen, order, key, ctx, elements, boxes, saved, frame }
 
 const validExt = (e) => !!e && Number.isFinite(e.w) && Number.isFinite(e.h) && e.w > 0 && e.h > 0;
@@ -406,9 +406,10 @@ function pushTrackerLayout() {
   } else if (muffinsV2()) {
     const b = views.tracker.getBounds();
     if (geo.kind === 'custom') setVars('tracker', { '--fit': Math.max(0.1, geo.tracker.fit) });
-    else if (muffins2Size) setVars('tracker', { '--fit': Math.max(0.1, Math.min(b.width / muffins2Size.w, b.height / muffins2Size.h)) });
+    else if (muffins2Size) setVars('tracker', { '--fit': Math.max(0.1, geo.ggw ? b.width / muffins2Size.w : Math.min(b.width / muffins2Size.w, b.height / muffins2Size.h)) });
   } else {
-    views.tracker.webContents.executeJavaScript('window.__muffinsFit && window.__muffinsFit()').catch(() => {});
+    const itemsOnly = geo.kind === 'vertical' ? !!geo.ggw : geo.kind === 'custom' && mode === 'vertical' && !!geo.boxes.items;
+    views.tracker.webContents.executeJavaScript(`window.__muffinsBox = ${itemsOnly ? `[${ITEMS}, ${ITEMS}]` : 'null'}; window.__muffinsFit && window.__muffinsFit()`).catch(() => {});
   }
 }
 
@@ -506,16 +507,21 @@ function computeColumn(W, H) {
 }
 
 // Tracker on the left at its own aspect so it fills the height; xkeys panels, timer and race on the right.
+// GGW maps, when on, take the place of the muffins maps under the items: one square each.
 function computeVertical(W, H) {
   const nat = muffinsV2() ? muffins2Size || { w: 448, h: 1344 } : classicSize('V' + muffinsDisplay().slice(1));
-  const leftW = Math.max(150, Math.min(Math.round((H * nat.w) / nat.h), W - 260 - DIV));
+  const ggw = xkeysOn() && z3rScreen === 'panels' ? z3rMaps : 0;
+  let side = Math.round((H * nat.w) / nat.h);
+  if (ggw === 2) side = Math.floor(H / 3);
+  if (ggw === 1) side = Math.max(Math.floor(H / 3), Math.min(Math.floor(H / 2), W - 420 - DIV));
+  const leftW = Math.max(150, Math.min(side, W - 260 - DIV));
   const rightX = leftW + DIV, rightW = W - rightX;
   let bandH = 0, z3rZoom = 1;
   if (xkeysOn()) {
     z3rZoom = Math.round(Math.max(0.5, Math.min(1.2, rightW / Z3R_FLOW_W)) * 100) / 100;
     bandH = Math.round(Math.min(z3rExtent ? z3rExtent.h * z3rZoom : 0.28 * H, 0.55 * H));
   }
-  return { kind: 'vertical', W, H, leftW, rightX, rightW, bandH, z3rZoom };
+  return { kind: 'vertical', W, H, leftW, rightX, rightW, bandH, z3rZoom, ggw: bandH ? ggw : 0 };
 }
 
 function pickGeometry(W, H) {
@@ -559,9 +565,18 @@ function fitZ3r() {
     return;
   }
   if (geo.kind === 'vertical') {
-    wc0.setZoomFactor(geo.z3rZoom);
-    const flow = (geo.rightW / geo.z3rZoom).toFixed(2) + 'px';
-    wc0.executeJavaScript(`(() => { const r = document.documentElement; r.style.setProperty('--flow-w', '${flow}'); r.classList.remove('app-ggw-maps'); r.classList.add('app-vertical'); dispatchEvent(new Event('resize')); })()`).catch(() => {});
+    const f = geo.z3rZoom, px = (p) => p.toFixed(2) + 'px';
+    wc0.setZoomFactor(f);
+    const vars = { '--flow-w': px(geo.rightW / f) };
+    if (geo.ggw) {
+      const z = geo.leftW / f / GGW_MAP, left = px(-geo.rightX / f / z);
+      Object.assign(vars, {
+        '--band-left': px(geo.rightX / f), '--band-top': '0px', '--band-right': '0px', '--band-bottom': px((geo.H - geo.bandH) / f),
+        '--gm-z': z.toFixed(4), '--gm-left-1': left, '--gm-left-2': left, '--gm-top': px(geo.leftW / f / z), '--gm-top-2': px((2 * geo.leftW) / f / z),
+      });
+    }
+    const body = Object.entries(vars).map(([k, val]) => `s.setProperty('${k}', '${val}');`).join('');
+    wc0.executeJavaScript(`(() => { const r = document.documentElement, s = r.style; ${body} r.classList.toggle('app-ggw-maps', ${!!geo.ggw}); r.classList.add('app-vertical'); dispatchEvent(new Event('resize')); })()`).catch(() => {});
     return;
   }
   wc0.executeJavaScript(`document.documentElement.classList.remove('app-vertical')`).catch(() => {});
@@ -623,13 +638,13 @@ function layout() {
       views.timer.setBounds({ x: 0, y: row3Y + BAR, width: W, height: Math.max(0, row3H - BAR) });
     }
   } else if (geo.kind === 'vertical') {
-    const { leftW, rightX, rightW, bandH } = geo;
-    views.tracker.setBounds({ x: 0, y: 0, width: leftW, height: H });
+    const { leftW, rightX, rightW, bandH, ggw } = geo;
+    views.tracker.setBounds({ x: 0, y: 0, width: leftW, height: ggw ? leftW : H });
     show('itemsDivider', false); show('colDivider', true); show('mapDivider', bandH > 0);
     views.colDivider.setBounds({ x: leftW, y: 0, width: DIV, height: H });
     let y = 0;
     if (bandH) {
-      views.z3r.setBounds({ x: rightX, y: 0, width: rightW, height: bandH });
+      views.z3r.setBounds(ggw ? { x: 0, y: 0, width: W, height: H } : { x: rightX, y: 0, width: rightW, height: bandH });
       views.mapDivider.setBounds({ x: rightX, y: bandH, width: rightW, height: DIV });
       y = bandH + DIV;
     }
@@ -828,6 +843,7 @@ function createMain() {
   z3rLoaded = false;
   z3rExtent = null;
   z3rMaps = 0;
+  z3rScreen = 'panels';
   custom = null;
   if (cfg.customLayout) {
     const c = cfg.z3rExtents[mode === 'vertical' ? 'vertical' : 'wide'];
@@ -1202,6 +1218,7 @@ on('z3r-extent', (_e, ext) => {
   z3rExtent = { w: ext.w, h: ext.h };
   z3rMaps = [0, 1, 2].includes(ext.maps) ? ext.maps : 0;
   const scr = ext.screen === 'settings' || ext.screen === 'dialog' ? ext.screen : 'panels';
+  z3rScreen = scr;
   if (scr === 'panels') {
     // cached for the next launch's custom arrangement
     const key = mode === 'vertical' ? 'vertical' : 'wide';

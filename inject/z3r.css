@@ -34,7 +34,7 @@ html.app-ggw-maps #light-world-container,
 html.app-ggw-maps #dark-world-container,
 html.app-ggw-maps #one-map { zoom: var(--gm-z, 1) !important; top: var(--gm-top, 0px) !important; }
 html.app-ggw-maps #light-world-container, html.app-ggw-maps #one-map { left: var(--gm-left-1, 0px) !important; }
-html.app-ggw-maps #dark-world-container { left: var(--gm-left-2, 0px) !important; }
+html.app-ggw-maps #dark-world-container { left: var(--gm-left-2, 0px) !important; top: var(--gm-top-2, var(--gm-top, 0px)) !important; }
 html.app-ggw-maps .map-container > .zoom-in,
 html.app-ggw-maps .map-container > .zoom-out,
 html.app-ggw-maps .map-container > .drag-map { display: none !important; }
@@ -48,5 +48,7 @@ html.app-vertical .location-container {
   position: relative !important; left: auto !important; top: auto !important; height: auto !important;
   display: inline-flex; vertical-align: top; max-width: 100%; margin: 0 3px 3px 0 !important;
 }
-html.app-vertical .map-container, html.app-vertical #one-map { display: none !important; }
+html.app-vertical:not(.app-ggw-maps) .map-container, html.app-vertical:not(.app-ggw-maps) #one-map { display: none !important; }
+html.app-vertical.app-ggw-maps, html.app-vertical.app-ggw-maps body { overflow: hidden !important; }
+html.app-vertical.app-ggw-maps #tracker { position: relative; left: var(--band-left, 0px); top: var(--band-top, 0px); }
 html.app-vertical .resizer { display: none !important; }
