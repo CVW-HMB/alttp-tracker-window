@@ -1,32 +1,73 @@
-/* Compact single-column race room for a small pane. */
-body { min-width: 0 !important; min-height: 0 !important; height: 100vh !important; }
+/* Compact race room for a small pane: one control strip, a tight entrant list, and the rest for chat. */
+body { min-width: 0 !important; min-height: 0 !important; height: 100vh !important; overflow: hidden !important; }
 
-header { height: 30px !important; min-height: 0 !important; padding: 0 6px !important; }
-header .title h1 { margin: 0 !important; height: 30px !important; display: flex !important; align-items: center; }
-header .title h1 a { display: flex !important; align-items: center; gap: 4px; }
-header .title h1 img { height: 22px !important; width: auto !important; }
-header .title h1 span { font-size: 16px !important; line-height: 30px !important; }
-header .user-info { align-items: center; }
-header .user-info .btn, header .user-info > a { padding: 2px 8px !important; font-size: 12px !important; line-height: 18px !important; }
+/* The pane's own bar already shows the room and has the navigation. */
+header { display: none !important; }
 
-.container { min-height: 0 !important; }
-.container > .content { display: flex !important; flex-direction: column !important; margin: 0 !important; padding: 4px 6px !important; gap: 4px; min-height: 0 !important; overflow: hidden; }
-.container > .content > aside { display: contents !important; }
-.container > .content > main { order: 3; display: flex !important; flex-direction: column !important; flex: 1 1 0 !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; }
+.container { min-height: 0 !important; height: 100vh !important; }
+.container > .content {
+  display: grid !important;
+  grid-template-columns: auto max-content 1fr auto;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas: "status intro actions monitor" "entrants entrants entrants entrants" "chat chat chat chat";
+  column-gap: 8px; row-gap: 3px;
+  height: 100vh !important; box-sizing: border-box;
+  margin: 0 !important; padding: 3px 6px !important; min-height: 0 !important; overflow: hidden;
+}
+.container > .content > aside, .container > .content > main { display: contents !important; }
+.streaming-required { grid-column: 1 / -1; }
 
-.race-actions { order: 1; margin: 0 !important; }
-.race-actions:empty { display: none !important; }
-.race-status { order: 2; display: flex !important; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 10px !important; margin: 0 !important; min-height: 0 !important; }
-.race-status > .timer { font-size: 28px !important; line-height: 1.1 !important; padding: 0 !important; margin: 0 !important; }
-.race-status > .state { text-align: right; padding: 0 !important; }
-.race-status > .state > .value { font-size: 14px !important; }
+/* Strip: timer and state, seed hash, the racer's own buttons, room owner buttons. */
+.race-status { grid-area: status; display: flex !important; align-items: baseline; gap: 8px; padding: 2px 8px !important; margin: 0 !important; min-height: 0 !important; align-self: center; }
+.race-status > .timer { font-size: 20px !important; line-height: 1.1 !important; padding: 0 !important; margin: 0 !important; }
+.race-status > .state { padding: 0 !important; }
+.race-status > .state > .value { font-size: 12px !important; }
 .race-status > .state > .help, .race-status > .settings { display: none !important; }
-.race-chat { order: 4; flex: 1 1 0 !important; min-height: 80px !important; margin: 0 !important; }
 
-.race-intro { display: block !important; padding: 0 !important; margin: 0 0 2px !important; flex: 0 0 auto !important; }
+.race-intro { grid-area: intro; display: flex !important; align-items: center; padding: 0 !important; margin: 0 !important; min-width: 0; background: none !important; box-shadow: none !important; border: 0 !important; }
 .race-info { padding: 0 !important; }
-.race-info > .category, .race-info > .goal, .race-meta, .race-stream-control, .race-nav { display: none !important; }
-.race-info > .breadcrumbs { font-size: 12px !important; margin: 0 !important; }
-.race-info > .info { display: block !important; font-size: 11px !important; line-height: 1.3 !important; max-height: 2.8em; overflow: auto; margin: 0 !important; }
-.race-entrants { display: block !important; flex: 1 1 auto !important; min-height: 50px; overflow-y: auto !important; margin: 0 !important; }
-.race-monitor { display: block !important; }
+.race-info > .breadcrumbs, .race-info > .category, .race-info > .goal, .race-meta, .race-stream-control, .race-nav { display: none !important; }
+/* Keep only the seed hash icons: the text and patch link shrink to nothing around them. */
+.race-info > .info { display: flex !important; align-items: center; gap: 2px; font-size: 0 !important; line-height: 0 !important; margin: 0 !important; white-space: nowrap; }
+.race-info > .info img.emote { flex: 0 0 auto; height: 20px !important; width: auto !important; margin: 0 1px !important; }
+
+.race-actions, .race-monitor { align-self: center; margin: 0 !important; padding: 0 !important; min-width: 0; }
+.race-actions { grid-area: actions; justify-self: end; }
+.race-monitor { grid-area: monitor; display: block !important; }
+.race-actions:empty, .race-monitor:empty { display: none !important; }
+.race-actions > ul, .race-monitor > ul { display: flex !important; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 !important; padding: 0 !important; list-style: none; }
+.race-actions li, .race-monitor li { margin: 0 !important; padding: 0 !important; }
+.race-actions form, .race-monitor form { margin: 0 !important; }
+.race-actions .btn, .race-monitor .btn, .race-monitor button {
+  font-size: 12px !important; line-height: 16px !important; padding: 2px 8px !important; min-height: 0 !important; height: auto !important; width: auto !important; margin: 0 !important; white-space: nowrap;
+}
+.race-monitor button .material-icons { font-size: 16px !important; vertical-align: middle; }
+.race-monitor .invite input { font-size: 12px !important; padding: 2px 6px !important; height: auto !important; }
+
+/* Entrants: one short line each, with the racer details that matter. */
+.race-entrants { grid-area: entrants; display: block !important; max-height: 30vh; overflow-y: auto !important; margin: 0 !important; padding: 0 !important; }
+.race-entrants > ol { margin: 0 !important; padding: 0 !important; }
+.race-entrants > .count, .entrant-row .pronouns, .entrant-row .scrim, .entrant-row .avatar, .entrant-row > .score { display: none !important; }
+.entrant-row { font-size: 13px !important; line-height: 18px !important; padding: 1px 8px !important; min-height: 0 !important; }
+.entrant-row > * { padding-top: 0 !important; padding-bottom: 0 !important; }
+
+/* Chat takes everything left, with the message box and its buttons on one line. */
+.race-chat { grid-area: chat; display: flex !important; flex-direction: column; min-height: 0 !important; margin: 0 !important; }
+.race-chat > .messages.regular { flex: 1 1 0 !important; min-height: 0 !important; }
+.race-chat > .messages.pinned { flex: 0 0 auto !important; max-height: 2.8em; overflow-y: auto !important; }
+.race-chat > form { display: flex !important; align-items: center; gap: 6px; margin: 2px 0 0 !important; flex: 0 0 auto; }
+.race-chat > form > ul { flex: 1 1 auto; margin: 0 !important; padding: 0 !important; }
+.race-chat > form > ul input { padding: 3px 6px !important; height: auto !important; font-size: 13px !important; }
+.race-chat > form > .actions { display: flex !important; align-items: center; gap: 4px; margin: 0 !important; padding: 0 !important; flex: 0 0 auto; }
+.race-chat > form > .actions .material-icons { font-size: 18px !important; }
+.race-chat > form > .actions .btn { font-size: 12px !important; line-height: 16px !important; padding: 3px 10px !important; height: auto !important; }
+
+@media (max-width: 560px) {
+  .container > .content {
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-areas: "status intro" "actions monitor" "entrants entrants" "chat chat";
+  }
+  .race-actions { justify-self: start; }
+  .race-monitor { justify-self: end; }
+}
