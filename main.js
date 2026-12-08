@@ -855,6 +855,8 @@ function createMain() {
       : { ...(mode === 'vertical' ? cfg.verticalBounds : cfg.bounds), minWidth: 600, minHeight: 420 }),
     title: 'ALttP Tracker',
     backgroundColor: '#000000',
+    // The tracker sits beside the game: the first click on a check should mark it, not just focus the window.
+    acceptFirstMouse: true,
     show: custom ? false : !isTest,
   });
   if (isTest && process.env.SHOT_HIDDEN) { win.setOpacity(0); win.setIgnoreMouseEvents(true); }
