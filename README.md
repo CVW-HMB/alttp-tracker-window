@@ -65,7 +65,9 @@ That license does not cover anything the app loads or bundles from others:
 npm install
 npm start            # run from source
 npm run dist:win     # Windows installer and portable exe in dist.nosync/
-npm run dist:mac     # macOS zip
+npm run dist:mac     # macOS zip in $TMPDIR/alttp-tracker-dist/
 ```
+
+The macOS build is ad-hoc signed so it starts on Apple Silicon. It is written outside the repo because iCloud adds Finder attributes to app bundles under a synced Desktop, and codesign refuses bundles that carry them.
 
 `scripts/update-z3r.sh` refreshes the bundled z3rTracker from its latest release.

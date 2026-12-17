@@ -10,7 +10,7 @@
     "start": "electron .",
     "install-app": "./scripts/install.sh",
     "dist:win": "electron-builder --win --x64",
-    "dist:mac": "electron-builder --mac --arm64"
+    "dist:mac": "electron-builder --mac --arm64 -c.directories.output=\"${TMPDIR:-/tmp}/alttp-tracker-dist\""
   },
   "devDependencies": {
     "@electron/fuses": "^2.1.3",
@@ -74,7 +74,7 @@
         }
       ],
       "icon": "build/icon.icns",
-      "identity": null,
+      "identity": "-",
       "artifactName": "ALttP-Tracker-${version}-mac-arm64.zip"
     },
     "electronFuses": {
